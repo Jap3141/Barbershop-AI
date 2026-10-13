@@ -43,6 +43,9 @@ python -m pip install requests pillow opencv-python numpy music21
 
 # MIDI splitter
 python -m pip install mido
+
+# Model-based arranger (run.py)
+python -m pip install torch numpy pretty_midi
 ```
 
 You only need the packages for your chosen program. OMR engines are separate tools and may have their own system requirements. The scripts support `oemer`, `homr`, `audiveris`, or a `multi` fallback chain; follow the selected engine's current installation instructions. `audiveris` is a separate desktop/command-line application, not just a Python package. The `mock` engine creates a sample score for testing and is not a transcription of the song.
@@ -128,6 +131,37 @@ Tempo and time-signature information from track 0 is copied into each output by 
 
 For each accepted source, the splitter creates a folder named after the MIDI file with `_4Part` appended. It writes four files with `_tenor`, `_lead`, `_baritone`, and `_bass` suffixes. Files that do not meet the selected four-track rule are skipped.
 
+## 4. Generate harmony with the trained arranger (`run.py`)
+
+`run.py` takes a MIDI file whose **first instrument track is the lead**, uses the trained models to generate bass, tenor, and baritone, then writes a four-track MIDI file.
+
+Before running it:
+
+1. Keep `run.py` in the project root, with the Python modules under `src/` (`src/infer.py`, `src/ingest.py`, `src/preprocess.py`, and the model code). The script imports them as `src.*`.
+2. Install the arranger dependencies: `python -m pip install torch numpy pretty_midi`.
+3. Train the bass, tenor, and baritone models, and make sure these checkpoint files exist relative to the project root:
+
+   ```text
+   checkpoints/bass/epoch_50.pt
+   checkpoints/tenor/epoch_50.pt
+   checkpoints/baritone/epoch_50.pt
+   ```
+
+   `VoiceArrangerAPI` loads exactly these `epoch_50.pt` files. If one is missing, it prints a warning and continues with that model's random initial weights, which will not produce trained results.
+4. Open `run.py` and change the `midi_path` assignment near the top to your input MIDI. For a Windows path, use a raw string:
+
+   ```python
+   midi_path = r"C:\Users\YourName\Music\lead.mid"
+   ```
+
+Then, from the project root, run:
+
+```powershell
+python run.py
+```
+
+The output filename is currently hard-coded as `brightly_beams1.mid` and is saved in the current working directory (normally the project root). Change the `output_midi.write(...)` line in `run.py` to choose another name. The final print message currently says `generated_barbershop.mid`; that message does not match the actual output filename. The script uses the first instrument in the input MIDI and does not prompt for a file or output name.
+
 ## Typical workflows
 
 **Prefer audio learning tracks:** run `barbershop_tag_pipeline.py`. It transcribes one isolated voice recording at a time and combines the four parts into one MIDI.
@@ -135,6 +169,8 @@ For each accepted source, the splitter creates a folder named after the MIDI fil
 **Start from sheet music:** run `barbershop_omr_pipeline.py`. OMR can misread notes, so review the MusicXML/MIDI output.
 
 **Already have a multitrack MIDI:** run `midi_4_track_splitter.py` to create one MIDI per track.
+
+**Have a lead MIDI and trained voice models:** edit the input path in `run.py`, then run it from the project root to generate the other three parts.
 
 ## Troubleshooting
 
